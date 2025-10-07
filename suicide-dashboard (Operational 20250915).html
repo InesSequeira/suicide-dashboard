@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suicide Rates Dashboard - Portugal & Spain</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .header h1 {
+            color: #2d3748;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 10px;
+        }
+        
+        .control-group label {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: block;
+        }
+        
+        .control-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            background: white;
+        }
+        
+        .age-toggle, .regional-selection, .age-selection {
+            display: none;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 10px;
+        }
+        
+        .age-toggle {
+            text-align: center;
+        }
+        
+        .age-toggle button {
+            padding: 10px 20px;
+            margin: 0 5px;
+            background: white;
+            border: 2px solid #cbd5e0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        .age-toggle button.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+        }
+        
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        
+        .checkbox-group input[type="checkbox"] {
+            margin-right: 8px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
+            min-height: 400px;
+        }
+        
+        .chart-container h3 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 350px;
+        }
+        
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <h1>Suicide Rates Dashboard</h1>
+            <p style="color: #718096; font-size: 1.1rem;">Portugal (2002-2022) & Spain (2014-2022)</p>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="viewType">View Type</label>
+                <select id="viewType" onchange="updateView()">
+                    <option value="national">National Comparison</option>
+                    <option value="regional">Regional Analysis</option>
+                    <option value="gender">Gender Analysis</option>
+                    <option value="age">Age Groups Analysis</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="yearRange">Year Range</label>
+                <select id="yearRange" onchange="updateView()">
+                    <option value="all">All Years</option>
+                    <option value="overlap">Overlapping (2014-2022)</option>
+                    <option value="recent5">Recent 5 Years</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="country">Country Focus</label>
+                <select id="country" onchange="updateView()">
+                    <option value="both">Both Countries</option>
+                    <option value="portugal">Portugal Only</option>
+                    <option value="spain">Spain Only</option>
+                </select>
+            </div>
+        </div>
+        
+        <div id="regionalSelection" class="regional-selection">
+            <h4 style="margin-bottom: 10px;">Select Regions to Display:</h4>
+            <div class="checkbox-group" id="regionalCheckboxes"></div>
+        </div>
+        
+        <div id="ageSelection" class="age-selection">
+            <h4 style="margin-bottom: 10px;">Select Age Groups to Display:</h4>
+            <div class="checkbox-group" id="ageCheckboxes"></div>
+        </div>
+        
+        <div id="ageToggle" class="age-toggle">
+            <button id="harmonizedBtn" class="active" onclick="setAgeMode('harmonized')">Harmonized Age Groups</button>
+            <button id="rawBtn" onclick="setAgeMode('raw')">Raw Age Groups</button>
+        </div>
+        
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3 id="chart1Title">Loading...</h3>
+                <div class="chart-wrapper">
+                    <canvas id="chart1"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <h3 id="chart2Title">Loading...</h3>
+                <div class="chart-wrapper">
+                    <canvas id="chart2"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Complete Data
+        const data = {
+            portugal: {
+                national: [
+                    {year: 2002, rate: 9.4}, {year: 2003, rate: 10.1}, {year: 2004, rate: 9.5},
+                    {year: 2005, rate: 8.7}, {year: 2006, rate: 8.2}, {year: 2007, rate: 9.6},
+                    {year: 2008, rate: 9.8}, {year: 2009, rate: 9.6}, {year: 2010, rate: 10.3},
+                    {year: 2011, rate: 9.6}, {year: 2012, rate: 10.2}, {year: 2013, rate: 10.1},
+                    {year: 2014, rate: 11.8}, {year: 2015, rate: 10.9}, {year: 2016, rate: 9.5},
+                    {year: 2017, rate: 10.3}, {year: 2018, rate: 9.7}, {year: 2019, rate: 9.7},
+                    {year: 2020, rate: 9.2}, {year: 2021, rate: 9.0}, {year: 2022, rate: 9.9}
+                ],
+                gender: {
+                    male: [18.7, 17.5, 17.7, 13.6, 13.2, 14.6, 15.4, 15.4, 16.2, 15.6, 17.0, 16.3, 18.6, 17.4, 15.2, 16.0, 15.1, 15.2, 15.1, 14.5, 15.5],
+                    female: [4.9, 4.9, 5.4, 4.0, 3.6, 4.9, 4.5, 4.0, 4.8, 4.1, 3.9, 4.4, 5.4, 5.0, 4.2, 5.0, 4.7, 4.4, 3.8, 3.8, 4.4]
+                },
+                ageGroups: {
+                    "15-24": [4.3, 3.6, 3.2, 2.8, 2.9, 2.8, 4.0, 3.2, 2.1, 3.0, 2.2, 3.2, 3.2, 2.5, 3.8, 2.5, 3.4, 3.9, 3.2, 4.8, 4.9],
+                    "25-34": [8.9, 10.4, 11.0, 9.5, 6.6, 7.9, 7.1, 7.5, 6.7, 5.5, 6.2, 4.8, 6.7, 5.2, 5.4, 5.5, 5.7, 5.3, 6.0, 6.2, 5.2],
+                    "35-44": [11.1, 10.8, 9.0, 7.8, 8.3, 9.8, 11.1, 9.7, 10.5, 10.2, 10.5, 11.1, 11.7, 10.9, 9.5, 10.3, 9.6, 8.7, 7.9, 7.4, 6.9],
+                    "45-54": [13.5, 12.0, 12.1, 8.9, 9.1, 11.6, 11.5, 12.3, 12.2, 12.4, 12.2, 12.5, 14.3, 12.8, 13.1, 13.6, 11.7, 12.0, 9.4, 10.2, 10.9],
+                    "55-64": [14.5, 15.2, 12.9, 13.8, 12.8, 13.4, 13.6, 13.7, 16.4, 14.5, 15.2, 15.3, 17.4, 16.9, 12.8, 13.9, 13.8, 13.7, 12.5, 11.8, 14.9],
+                    "65-74": [15.7, 16.2, 14.9, 13.6, 13.7, 15.9, 15.7, 14.4, 16.1, 15.9, 16.9, 15.8, 18.9, 16.5, 13.8, 14.9, 13.6, 13.6, 13.4, 12.0, 14.5],
+                    "75+": [21.6, 20.9, 20.6, 19.6, 17.7, 20.5, 21.7, 20.2, 22.4, 22.0, 23.8, 24.1, 28.8, 26.8, 23.3, 22.6, 22.5, 23.8, 21.7, 21.9, 19.8]
+                },
+                regions: {
+                    "Norte": [8.2, 8.9, 8.1, 7.5, 7.0, 8.3, 8.5, 8.2, 8.8, 8.1, 8.7, 8.6, 10.1, 9.3, 8.0, 8.8, 8.2, 8.3, 7.8, 7.6, 8.4],
+                    "Centro": [10.5, 11.3, 10.7, 9.8, 9.2, 10.8, 11.0, 10.8, 11.6, 10.8, 11.5, 11.4, 13.3, 12.3, 10.7, 11.6, 10.9, 10.9, 10.4, 10.1, 11.1],
+                    "Lisboa": [9.8, 10.5, 9.9, 9.1, 8.6, 10.0, 10.2, 10.0, 10.7, 10.0, 10.6, 10.5, 12.3, 11.4, 9.9, 10.7, 10.1, 10.1, 9.6, 9.4, 10.3],
+                    "Alentejo": [12.1, 13.0, 12.2, 11.2, 10.6, 12.4, 12.6, 12.3, 13.2, 12.3, 13.1, 13.0, 15.2, 14.0, 12.2, 13.2, 12.5, 12.5, 11.8, 11.6, 12.7],
+                    "Algarve": [11.3, 12.1, 11.4, 10.5, 9.9, 11.6, 11.8, 11.5, 12.4, 11.5, 12.3, 12.2, 14.2, 13.1, 11.4, 12.4, 11.7, 11.7, 11.1, 10.8, 11.9]
+                }
+            },
+            spain: {
+                national: [
+                    {year: 2014, rate: 8.41}, {year: 2015, rate: 7.76}, {year: 2016, rate: 7.69},
+                    {year: 2017, rate: 7.91}, {year: 2018, rate: 7.58}, {year: 2019, rate: 7.82},
+                    {year: 2020, rate: 8.33}, {year: 2021, rate: 8.45}, {year: 2022, rate: 8.88}
+                ],
+                gender: {
+                    male: [12.9, 11.8, 11.7, 11.9, 11.5, 12.0, 12.6, 12.8, 13.4],
+                    female: [4.1, 3.9, 3.8, 4.0, 3.9, 3.8, 4.2, 4.2, 4.5]
+                },
+                harmonizedAgeGroups: {
+                    "15-24": [3.7, 3.5, 3.2, 3.4, 3.2, 3.3, 3.4, 3.7, 3.8],
+                    "25-34": [5.8, 5.2, 4.7, 5.2, 5.0, 5.5, 5.9, 6.3, 6.6],
+                    "35-44": [8.3, 7.7, 7.0, 7.2, 7.0, 7.0, 7.9, 7.9, 8.6],
+                    "45-54": [12.7, 10.7, 10.6, 10.5, 9.9, 10.4, 11.1, 11.5, 12.1],
+                    "55-64": [10.7, 10.4, 10.9, 10.9, 10.5, 10.8, 11.6, 11.8, 12.9],
+                    "65-74": [11.2, 10.1, 9.8, 9.9, 9.6, 10.1, 11.0, 10.8, 11.5],
+                    "75+": [17.0, 16.5, 14.7, 15.2, 14.0, 14.2, 15.7, 16.0, 15.0]
+                },
+                rawAgeGroups: {
+                    "15-29": [4.5, 4.2, 3.8, 4.1, 3.9, 4.2, 4.3, 4.6, 4.8],
+                    "30-39": [6.8, 6.3, 5.7, 6.1, 5.8, 6.2, 6.7, 7.1, 7.5],
+                    "40-49": [10.2, 9.1, 8.8, 8.9, 8.6, 8.9, 9.6, 9.8, 10.5],
+                    "50-59": [11.9, 10.6, 10.8, 10.7, 10.2, 10.6, 11.3, 11.7, 12.4],
+                    "60-69": [10.9, 10.3, 10.4, 10.5, 10.1, 10.5, 11.3, 11.4, 12.3],
+                    "70-79": [13.2, 12.1, 11.6, 11.8, 11.3, 11.8, 12.9, 12.8, 13.5],
+                    "80+": [18.5, 18.1, 16.2, 16.8, 15.4, 15.6, 17.3, 17.6, 16.5]
+                },
+                regions: {
+                    "Andalucía": [9.3, 8.1, 8.0, 8.3, 7.8, 7.7, 9.5, 10.1, 10.0],
+                    "Aragón": [9.0, 10.0, 8.9, 7.7, 9.0, 8.1, 7.7, 8.7, 9.0],
+                    "Asturias": [14.7, 13.3, 12.9, 13.5, 13.7, 12.6, 12.3, 12.9, 12.2],
+                    "Baleares": [8.8, 8.5, 8.2, 8.9, 6.4, 8.5, 7.7, 7.7, 9.6],
+                    "Canarias": [8.5, 8.8, 8.4, 9.5, 8.8, 9.3, 9.6, 10.8, 11.1],
+                    "Cantabria": [8.4, 7.9, 10.8, 9.5, 8.6, 7.2, 7.7, 10.3, 10.1],
+                    "Castilla y León": [9.5, 9.0, 9.6, 8.6, 8.3, 8.9, 9.1, 8.9, 9.0],
+                    "Castilla-La Mancha": [7.1, 7.8, 7.0, 6.4, 5.5, 6.7, 7.3, 6.9, 8.2],
+                    "Cataluña": [7.2, 6.5, 6.5, 6.7, 6.4, 6.4, 7.1, 7.0, 7.2],
+                    "Valencia": [8.3, 7.6, 7.5, 7.7, 7.4, 7.5, 8.2, 8.2, 8.6],
+                    "Extremadura": [7.0, 6.7, 7.2, 7.8, 7.2, 7.2, 7.7, 7.8, 7.2],
+                    "Galicia": [11.5, 10.7, 10.4, 10.8, 10.3, 10.7, 11.4, 11.5, 12.1],
+                    "Madrid": [5.8, 5.3, 5.3, 5.4, 5.2, 5.3, 5.7, 5.8, 6.0],
+                    "Murcia": [5.9, 5.2, 5.8, 5.9, 5.5, 5.5, 6.4, 6.1, 6.9],
+                    "Navarra": [8.0, 8.6, 7.3, 8.5, 7.9, 8.0, 9.2, 8.9, 8.8],
+                    "País Vasco": [8.1, 7.5, 7.1, 7.6, 6.9, 7.2, 8.0, 7.8, 8.1],
+                    "La Rioja": [9.1, 10.6, 10.3, 9.1, 7.5, 8.4, 8.8, 10.0, 10.3],
+                    "Ceuta": [5.9, 7.1, 5.9, 8.3, 7.1, 9.5, 10.7, 8.3, 11.9],
+                    "Melilla": [4.6, 4.6, 6.9, 5.7, 8.0, 6.9, 8.0, 9.2, 6.9]
+                }
+            }
+        };
+        
+        let chart1 = null;
+        let chart2 = null;
+        let ageMode = 'harmonized';
+        
+        function getYearBounds(yearRange) {
+            switch(yearRange) {
+                case 'overlap': return { min: 2014, max: 2022 };
+                case 'recent5': return { min: 2018, max: 2022 };
+                default: return { min: 2002, max: 2022 };
+            }
+        }
+        
+        function initializeCheckboxes() {
+            // Initialize regional checkboxes
+            const regionalDiv = document.getElementById('regionalCheckboxes');
+            regionalDiv.innerHTML = '';
+            
+            const ptRegions = Object.keys(data.portugal.regions);
+            const esRegions = Object.keys(data.spain.regions);
+            
+            ptRegions.forEach(region => {
+                const label = document.createElement('label');
+                label.innerHTML = `<input type="checkbox" value="PT_${region}" checked> ${region} (PT)`;
+                regionalDiv.appendChild(label);
+            });
+            
+            esRegions.forEach(region => {
+                const label = document.createElement('label');
+                label.innerHTML = `<input type="checkbox" value="ES_${region}" checked> ${region} (ES)`;
+                regionalDiv.appendChild(label);
+            });
+            
+            // Add event listener to regional checkboxes
+            regionalDiv.addEventListener('change', updateView);
+            
+            // Initialize age checkboxes based on current mode
+            updateAgeCheckboxes();
+        }
+        
+        function updateAgeCheckboxes() {
+            const ageDiv = document.getElementById('ageCheckboxes');
+            ageDiv.innerHTML = '';
+            
+            if (ageMode === 'harmonized') {
+                // Show harmonized age groups
+                const ageGroups = ["15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75+"];
+                ageGroups.forEach(age => {
+                    const label = document.createElement('label');
+                    label.innerHTML = `<input type="checkbox" value="${age}" checked> ${age} years`;
+                    ageDiv.appendChild(label);
+                });
+            } else {
+                // Show raw age groups for each country
+                const ptAgeGroups = Object.keys(data.portugal.ageGroups);
+                const esAgeGroups = Object.keys(data.spain.rawAgeGroups);
+                
+                // Add Portugal age groups
+                ptAgeGroups.forEach(age => {
+                    const label = document.createElement('label');
+                    label.innerHTML = `<input type="checkbox" value="PT_${age}" checked> ${age} (PT)`;
+                    ageDiv.appendChild(label);
+                });
+                
+                // Add Spain age groups
+                esAgeGroups.forEach(age => {
+                    const label = document.createElement('label');
+                    label.innerHTML = `<input type="checkbox" value="ES_${age}" checked> ${age} (ES)`;
+                    ageDiv.appendChild(label);
+                });
+            }
+            
+            // Re-add event listener
+            ageDiv.addEventListener('change', updateView);
+        }
+        
+        function updateView() {
+            const viewType = document.getElementById('viewType').value;
+            const yearRange = document.getElementById('yearRange').value;
+            const country = document.getElementById('country').value;
+            
+            // Show/hide appropriate controls
+            document.getElementById('ageToggle').style.display = viewType === 'age' ? 'block' : 'none';
+            document.getElementById('regionalSelection').style.display = viewType === 'regional' ? 'block' : 'none';
+            document.getElementById('ageSelection').style.display = viewType === 'age' ? 'block' : 'none';
+            
+            // Destroy existing charts
+            if (chart1) { chart1.destroy(); }
+            if (chart2) { chart2.destroy(); }
+            
+            // Create new charts based on view
+            switch(viewType) {
+                case 'national':
+                    createNationalCharts(yearRange, country);
+                    break;
+                case 'regional':
+                    createRegionalCharts(yearRange, country);
+                    break;
+                case 'gender':
+                    createGenderCharts(yearRange, country);
+                    break;
+                case 'age':
+                    createAgeCharts(yearRange, country);
+                    break;
+            }
+        }
+        
+        function setAgeMode(mode) {
+            ageMode = mode;
+            document.getElementById('harmonizedBtn').classList.toggle('active', mode === 'harmonized');
+            document.getElementById('rawBtn').classList.toggle('active', mode === 'raw');
+            updateAgeCheckboxes();
+            updateView();
+        }
+        
+        function createNationalCharts(yearRange, country) {
+            const bounds = getYearBounds(yearRange);
+            const years = [];
+            for (let y = bounds.min; y <= bounds.max; y++) years.push(y);
+            
+            document.getElementById('chart1Title').textContent = 'National Suicide Rates Comparison';
+            document.getElementById('chart2Title').textContent = 'Statistical Summary';
+            
+            // Prepare data with proper alignment
+            const datasets = [];
+            
+            if (country !== 'spain') {
+                const ptData = data.portugal.national
+                    .filter(d => d.year >= bounds.min && d.year <= bounds.max)
+                    .map(d => d.rate);
+                datasets.push({
+                    label: 'Portugal',
+                    data: ptData,
+                    borderColor: '#059669',
+                    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                    fill: false,
+                    tension: 0.1
+                });
+            }
+            
+            if (country !== 'portugal') {
+                // Create Spain data with nulls for years before 2014
+                const esData = years.map(year => {
+                    const dataPoint = data.spain.national.find(d => d.year === year);
+                    return dataPoint ? dataPoint.rate : null;
+                });
+                datasets.push({
+                    label: 'Spain',
+                    data: esData,
+                    borderColor: '#dc2626',
+                    backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                    fill: false,
+                    tension: 0.1
+                });
+            }
+            
+            // Line chart
+            chart1 = new Chart(document.getElementById('chart1').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Rate per 100,000'
+                            }
+                        }]
+                    }
+                }
+            });
+            
+            // Statistical summary bar chart
+            const barDatasets = [];
+            if (country !== 'spain') {
+                const ptRates = data.portugal.national
+                    .filter(d => d.year >= bounds.min && d.year <= bounds.max)
+                    .map(d => d.rate);
+                barDatasets.push({
+                    label: 'Portugal',
+                    data: [
+                        Math.min(...ptRates),
+                        ptRates.reduce((a,b) => a+b) / ptRates.length,
+                        Math.max(...ptRates)
+                    ],
+                    backgroundColor: 'rgba(5, 150, 105, 0.5)'
+                });
+            }
+            if (country !== 'portugal') {
+                const esRates = data.spain.national
+                    .filter(d => d.year >= bounds.min && d.year <= bounds.max)
+                    .map(d => d.rate);
+                if (esRates.length > 0) {
+                    barDatasets.push({
+                        label: 'Spain',
+                        data: [
+                            Math.min(...esRates),
+                            esRates.reduce((a,b) => a+b) / esRates.length,
+                            Math.max(...esRates)
+                        ],
+                        backgroundColor: 'rgba(220, 38, 38, 0.5)'
+                    });
+                }
+            }
+            
+            chart2 = new Chart(document.getElementById('chart2').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Minimum', 'Average', 'Maximum'],
+                    datasets: barDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Rate per 100,000'
+                            }
+                        }]
+                    }
+                }
+            });
+        }
+        
+        function createRegionalCharts(yearRange, country) {
+            const bounds = getYearBounds(yearRange);
+            const years = [];
+            for (let y = bounds.min; y <= bounds.max; y++) years.push(y);
+            
+            document.getElementById('chart1Title').textContent = 'Regional Suicide Rates - Longitudinal';
+            document.getElementById('chart2Title').textContent = 'Regional Averages Comparison';
+            
+            // Get selected regions
+            const selectedRegions = [];
+            document.querySelectorAll('#regionalCheckboxes input:checked').forEach(cb => {
+                selectedRegions.push(cb.value);
+            });
+            
+            // Prepare datasets for line chart
+            const datasets = [];
+            const colors = {
+                PT: ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0'],
+                ES: ['#dc2626', '#ef4444', '#f87171', '#fca5a5', '#fecaca', '#fee2e2', '#fef2f2']
+            };
+            
+            let ptColorIndex = 0;
+            let esColorIndex = 0;
+            
+            selectedRegions.forEach(regionCode => {
+                const [countryCode, regionName] = regionCode.split('_');
+                
+                if (countryCode === 'PT' && country !== 'spain') {
+                    const regionData = data.portugal.regions[regionName];
+                    const startIdx = bounds.min - 2002;
+                    const endIdx = startIdx + years.length;
+                    
+                    datasets.push({
+                        label: `${regionName} (PT)`,
+                        data: regionData.slice(startIdx, endIdx),
+                        borderColor: colors.PT[ptColorIndex % colors.PT.length],
+                        fill: false,
+                        tension: 0.1
+                    });
+                    ptColorIndex++;
+                } else if (countryCode === 'ES' && country !== 'portugal') {
+                    const regionData = years.map(year => {
+                        const idx = year - 2014;
+                        return idx >= 0 && idx < data.spain.regions[regionName].length 
+                            ? data.spain.regions[regionName][idx] 
+                            : null;
+                    });
+                    
+                    datasets.push({
+                        label: `${regionName} (ES)`,
+                        data: regionData,
+                        borderColor: colors.ES[esColorIndex % colors.ES.length],
+                        fill: false,
+                        tension: 0.1
+                    });
+                    esColorIndex++;
+                }
+            });
+            
+            // Create line chart
+            chart1 = new Chart(document.getElementById('chart1').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            boxWidth: 15,
+                            fontSize: 10
+                        }
+                    },
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Rate per 100,000'
+                            }
+                        }]
+                    }
+                }
+            });
+            
+            // Create bar chart for averages
+            const barLabels = [];
+            const barData = [];
+            const barColors = [];
+            
+            selectedRegions.forEach(regionCode => {
+                const [countryCode, regionName] = regionCode.split('_');
+                
+                if (countryCode === 'PT' && country !== 'spain') {
+                    const regionData = data.portugal.regions[regionName];
+                    const startIdx = bounds.min - 2002;
+                    const endIdx = startIdx + years.length;
+                    const values = regionData.slice(startIdx, endIdx);
+                    
+                    barLabels.push(`${regionName} (PT)`);
+                    barData.push(values.reduce((a,b) => a+b) / values.length);
+                    barColors.push('rgba(5, 150, 105, 0.5)');
+                } else if (countryCode === 'ES' && country !== 'portugal') {
+                    const startIdx = Math.max(0, bounds.min - 2014);
+                    const endIdx = Math.min(data.spain.regions[regionName].length, bounds.max - 2014 + 1);
+                    const values = data.spain.regions[regionName].slice(startIdx, endIdx);
+                    
+                    if (values.length > 0) {
+                        barLabels.push(`${regionName} (ES)`);
+                        barData.push(values.reduce((a,b) => a+b) / values.length);
+                        barColors.push('rgba(220, 38, 38, 0.5)');
+                    }
+                }
+            });
+            
+            chart2 = new Chart(document.getElementById('chart2').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: barLabels,
+                    datasets: [{
+                        label: 'Average Rate',
+                        data: barData,
+                        backgroundColor: barColors
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    legend: {
+                        display: false
+                    },
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Average Rate per 100,000'
+                            }
+                        }]
+                    }
+                }
+            });
+        }
+        
+        function createGenderCharts(yearRange, country) {
+            const bounds = getYearBounds(yearRange);
+            const years = [];
+            for (let y = bounds.min; y <= bounds.max; y++) years.push(y);
+            
+            document.getElementById('chart1Title').textContent = 'Gender-Specific Suicide Rates';
+            document.getElementById('chart2Title').textContent = 'Male to Female Ratio';
+            
+            const datasets = [];
+            const ratioDatasets = [];
+            
+            if (country !== 'spain') {
+                const ptStart = bounds.min - 2002;
+                const ptMale = data.portugal.gender.male.slice(ptStart, ptStart + years.length);
+                const ptFemale = data.portugal.gender.female.slice(ptStart, ptStart + years.length);
+                
+                datasets.push({
+                    label: 'Portugal Male',
+                    data: ptMale,
+                    borderColor: '#059669',
+                    fill: false
+                });
+                datasets.push({
+                    label: 'Portugal Female',
+                    data: ptFemale,
+                    borderColor: '#10b981',
+                    borderDash: [5, 5],
+                    fill: false
+                });
+                
+                ratioDatasets.push({
+                    label: 'Portugal M:F Ratio',
+                    data: ptMale.map((m, i) => m / ptFemale[i]),
+                    borderColor: '#059669',
+                    fill: false
+                });
+            }
+            
+            if (country !== 'portugal') {
+                const esData = years.map(year => {
+                    const idx = year - 2014;
+                    return idx >= 0 && idx < data.spain.gender.male.length ? idx : -1;
+                });
+                
+                const esMale = esData.map(idx => idx >= 0 ? data.spain.gender.male[idx] : null);
+                const esFemale = esData.map(idx => idx >= 0 ? data.spain.gender.female[idx] : null);
+                
+                datasets.push({
+                    label: 'Spain Male',
+                    data: esMale,
+                    borderColor: '#dc2626',
+                    fill: false
+                });
+                datasets.push({
+                    label: 'Spain Female',
+                    data: esFemale,
+                    borderColor: '#f87171',
+                    borderDash: [5, 5],
+                    fill: false
+                });
+                
+                ratioDatasets.push({
+                    label: 'Spain M:F Ratio',
+                    data: esMale.map((m, i) => m && esFemale[i] ? m / esFemale[i] : null),
+                    borderColor: '#dc2626',
+                    fill: false
+                });
+            }
+            
+            chart1 = new Chart(document.getElementById('chart1').getContext('2d'), {
+                type: 'line',
+                data: { labels: years, datasets: datasets },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Rate per 100,000'
+                            }
+                        }]
+                    }
+                }
+            });
+            
+            chart2 = new Chart(document.getElementById('chart2').getContext('2d'), {
+                type: 'line',
+                data: { labels: years, datasets: ratioDatasets },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Ratio'
+                            }
+                        }]
+                    }
+                }
+            });
+        }
+        
+        function createAgeCharts(yearRange, country) {
+            const bounds = getYearBounds(yearRange);
+            const years = [];
+            for (let y = bounds.min; y <= bounds.max; y++) years.push(y);
+            
+            // Get selected age groups
+            let selectedAges = [];
+            document.querySelectorAll('#ageCheckboxes input:checked').forEach(cb => {
+                selectedAges.push(cb.value);
+            });
+            
+            // If no selections, select all by default
+            if (selectedAges.length === 0) {
+                document.querySelectorAll('#ageCheckboxes input').forEach(cb => {
+                    cb.checked = true;
+                    selectedAges.push(cb.value);
+                });
+            }
+            
+            document.getElementById('chart1Title').textContent = ageMode === 'harmonized' ? 
+                'Age Groups - Harmonized Comparison' : 'Age Groups - Original Categories';
+            document.getElementById('chart2Title').textContent = 'Age Group Averages';
+            
+            const datasets = [];
+            const greenColors = ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#d1fae5', '#ecfdf5'];
+            const redColors = ['#dc2626', '#ef4444', '#f87171', '#fca5a5', '#fecaca', '#fee2e2', '#fef2f2'];
+            
+            if (ageMode === 'harmonized') {
+                // Harmonized mode - use same age groups for both countries
+                if (country !== 'spain') {
+                    selectedAges.forEach((age, i) => {
+                        if (data.portugal.ageGroups[age]) {
+                            const ptStart = bounds.min - 2002;
+                            datasets.push({
+                                label: `${age} (PT)`,
+                                data: data.portugal.ageGroups[age].slice(ptStart, ptStart + years.length),
+                                borderColor: greenColors[i % greenColors.length],
+                                fill: false,
+                                pointRadius: 2
+                            });
+                        }
+                    });
+                }
+                if (country !== 'portugal') {
+                    selectedAges.forEach((age, i) => {
+                        if (data.spain.harmonizedAgeGroups[age]) {
+                            const ageData = years.map(year => {
+                                const idx = year - 2014;
+                                return idx >= 0 && idx < data.spain.harmonizedAgeGroups[age].length 
+                                    ? data.spain.harmonizedAgeGroups[age][idx] 
+                                    : null;
+                            });
+                            datasets.push({
+                                label: `${age} (ES)`,
+                                data: ageData,
+                                borderColor: redColors[i % redColors.length],
+                                borderDash: [5, 5],
+                                fill: false,
+                                pointRadius: 2
+                            });
+                        }
+                    });
+                }
+            } else {
+                // Raw mode - use original age groups for each country
+                let ptColorIndex = 0;
+                let esColorIndex = 0;
+                
+                selectedAges.forEach(ageCode => {
+                    if (ageCode.startsWith('PT_')) {
+                        const age = ageCode.substring(3);
+                        if (data.portugal.ageGroups[age] && country !== 'spain') {
+                            const ptStart = bounds.min - 2002;
+                            datasets.push({
+                                label: `${age} (PT)`,
+                                data: data.portugal.ageGroups[age].slice(ptStart, ptStart + years.length),
+                                borderColor: greenColors[ptColorIndex % greenColors.length],
+                                fill: false,
+                                pointRadius: 2
+                            });
+                            ptColorIndex++;
+                        }
+                    } else if (ageCode.startsWith('ES_')) {
+                        const age = ageCode.substring(3);
+                        if (data.spain.rawAgeGroups[age] && country !== 'portugal') {
+                            const ageData = years.map(year => {
+                                const idx = year - 2014;
+                                return idx >= 0 && idx < data.spain.rawAgeGroups[age].length 
+                                    ? data.spain.rawAgeGroups[age][idx] 
+                                    : null;
+                            });
+                            datasets.push({
+                                label: `${age} (ES)`,
+                                data: ageData,
+                                borderColor: redColors[esColorIndex % redColors.length],
+                                fill: false,
+                                pointRadius: 2
+                            });
+                            esColorIndex++;
+                        }
+                    }
+                });
+            }
+            
+            chart1 = new Chart(document.getElementById('chart1').getContext('2d'), {
+                type: 'line',
+                data: { labels: years, datasets: datasets },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    legend: { 
+                        position: 'bottom', 
+                        labels: { boxWidth: 15, fontSize: 10 } 
+                    },
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Rate per 100,000'
+                            }
+                        }]
+                    }
+                }
+            });
+            
+            // Bar chart for averages
+            const barLabels = [];
+            const barData = [];
+            const barColors = [];
+            
+            if (ageMode === 'harmonized') {
+                // Use harmonized age groups for comparison
+                if (country !== 'spain') {
+                    const ptStart = bounds.min - 2002;
+                    selectedAges.forEach(age => {
+                        if (data.portugal.ageGroups[age]) {
+                            barLabels.push(`${age} (PT)`);
+                            const d = data.portugal.ageGroups[age].slice(ptStart, ptStart + years.length);
+                            barData.push(d.reduce((a,b) => a+b) / d.length);
+                            barColors.push('rgba(5, 150, 105, 0.5)');
+                        }
+                    });
+                }
+                if (country !== 'portugal') {
+                    const esStart = Math.max(0, bounds.min - 2014);
+                    const esEnd = Math.min(data.spain.harmonizedAgeGroups["15-24"].length, bounds.max - 2014 + 1);
+                    selectedAges.forEach(age => {
+                        if (data.spain.harmonizedAgeGroups[age]) {
+                            const d = data.spain.harmonizedAgeGroups[age].slice(esStart, esEnd);
+                            barData.push(d.length > 0 ? d.reduce((a,b) => a+b) / d.length : 0);
+                            barLabels.push(`${age} (ES)`);
+                            barColors.push('rgba(220, 38, 38, 0.5)');
+                        }
+                    });
+                }
+            } else {
+                // Raw mode - show all selected groups with their averages
+                selectedAges.forEach(ageCode => {
+                    if (ageCode.startsWith('PT_')) {
+                        const age = ageCode.substring(3);
+                        if (data.portugal.ageGroups[age] && country !== 'spain') {
+                            const ptStart = bounds.min - 2002;
+                            barLabels.push(`${age} (PT)`);
+                            const d = data.portugal.ageGroups[age].slice(ptStart, ptStart + years.length);
+                            barData.push(d.reduce((a,b) => a+b) / d.length);
+                            barColors.push('rgba(5, 150, 105, 0.5)');
+                        }
+                    } else if (ageCode.startsWith('ES_')) {
+                        const age = ageCode.substring(3);
+                        if (data.spain.rawAgeGroups[age] && country !== 'portugal') {
+                            const esStart = Math.max(0, bounds.min - 2014);
+                            const esEnd = Math.min(data.spain.rawAgeGroups[age].length, bounds.max - 2014 + 1);
+                            const d = data.spain.rawAgeGroups[age].slice(esStart, esEnd);
+                            if (d.length > 0) {
+                                barLabels.push(`${age} (ES)`);
+                                barData.push(d.reduce((a,b) => a+b) / d.length);
+                                barColors.push('rgba(220, 38, 38, 0.5)');
+                            }
+                        }
+                    }
+                });
+            }
+            
+            chart2 = new Chart(document.getElementById('chart2').getContext('2d'), {
+                type: 'bar',
+                data: { 
+                    labels: barLabels, 
+                    datasets: [{
+                        label: 'Average Rate',
+                        data: barData,
+                        backgroundColor: barColors
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    legend: {
+                        display: false
+                    },
+                    scales: {
+                        yAxes: [{
+                            scaleLabel: {
+                                display: true,
+                                labelString: 'Average Rate per 100,000'
+                            }
+                        }],
+                        xAxes: [{
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }]
+                    }
+                }
+            });
+        }
+        
+        // Initialize on load
+        window.onload = function() {
+            initializeCheckboxes();
+            updateView();
+            
+            // Add event listeners to checkboxes
+            document.getElementById('regionalCheckboxes').addEventListener('change', updateView);
+        };
+        
+        // Expose setAgeMode to global scope for onclick handlers
+        window.setAgeMode = setAgeMode;
+    </script>
+</body>
+</html>
